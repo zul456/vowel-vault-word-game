@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vowel Vault — crack the safe, one vowel at a time</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div id="app"></div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module">
+import { createGame, createSeededRandom } from './src/game.js';
+import { createRenderer } from './src/render.js';
+import { stageShot } from './src/shots.js';
+
+// Boot: one game, one renderer, one animation loop. ?seed=N fixes the dealt words;
+// ?shot=start|play|end (with &seed=N) stages that scene instead of running the loop,
+// paints it twice and sets window.__shotReady for a screenshot.
+const params = new URLSearchParams(window.location.search);
+const shot = params.get('shot');
+const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
+const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
+
+const game = createGame(createSeededRandom(seed));
+const renderer = createRenderer(document.getElementById('app'), game);
+window.__vaultGame = game;
+
+if (shot) {
+  stageShot(shot, game);
+  renderer.render();
+  let painted = 0;
+  const paint = () => {
+    renderer.render();
+    painted += 1;
+    if (painted < 2) requestAnimationFrame(paint);
+    else window.__shotReady = true;
+  };
+  requestAnimationFrame(paint);
+} else {
+  renderer.render();
+  let last = performance.now();
+  const frame = (now) => {
+    const dt = Math.min((now - last) / 1000, 0.25);
+    last = now;
+    if (game.state.screen === 'play') game.tick(dt);
+    renderer.render();
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
